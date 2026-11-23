@@ -26,7 +26,7 @@ GedungKu memungkinkan pengguna mencari gedung berdasarkan kategori acara (**Pern
 *   Registrasi dan login (kata sandi disimpan sebagai hash, sesi memakai cookie bertanda tangan).
 *   Cari gedung per kategori, nama, atau kota; tampil sisa sesi pada tanggal yang dipilih (3 sesi per hari: pagi 08.00-12.00, siang 13.00-17.00, malam 19.00-23.00).
 *   Pesan gedung dengan jenis acara, tanggal, dan sesi. Pesanan baru berstatus `menunggu`.
-*   Riwayat pesanan, serta pembatalan selama status masih `menunggu`.
+*   Riwayat pesanann, serta pembatalan selama status masih `menunggu`.
 *   Ulasan dan rating 1-5 bintang, hanya untuk pesanan `disetujui` yang sesinya sudah berakhir (waktu WIB), satu ulasan per pesanan.
 
 **Fitur admin** (`/admin`)
