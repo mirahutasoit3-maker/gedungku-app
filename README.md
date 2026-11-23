@@ -2,7 +2,10 @@
 
 **Sistem Reservasi Sewa Gedung untuk Pernikahan, Adat & Duka, dan Ulang Tahun**
 
-Aplikasi web *three-tier* untuk mengelola penyewaan gedung, dijalankan sepenuhnya di dalam container Docker. Dibuat untuk Tugas Kelompok-1 MID.
+Aplikasi web *three-tier* untuk mengelola penyewaan gedung, dijalankan sepenuhnya di dalam container Docker dan dilengkapi pipeline CI/CD dengan GitHub Actions. Dibuat untuk Tugas Kelompok-1 UTS: Pengembangan Aplikasi yang Berjalan pada Container.
+
+## 👥 Kelompok Aurora
+
 
 ## 🔗 Tautan Penting
 
@@ -11,7 +14,9 @@ Aplikasi web *three-tier* untuk mengelola penyewaan gedung, dijalankan sepenuhny
 | Repositori GitHub | [gedungku-app](https://github.com/mirahutasoit3-maker/gedungku-app) |
 | Image Backend (Docker Hub) | [mirawatihutasoit/gedungku-api](https://hub.docker.com/r/mirawatihutasoit/gedungku-api) |
 | Image Frontend (Docker Hub) | [mirawatihutasoit/gedungku-frontend](https://hub.docker.com/r/mirawatihutasoit/gedungku-frontend) |
+| Riwayat pipeline | [Tab Actions](https://github.com/mirahutasoit3-maker/gedungku-app/actions) |
 
+---
 
 ## ✨ Ringkasan Aplikasi
 
@@ -57,6 +62,7 @@ Browser --:80--> gedungku_nginx --/api/*--> gedungku_api:5000 --> gedungku_db:54
 |---|---|
 | **Image dasar (OS + library)** | Backend `python:3.12-slim` (Debian), tahap build frontend `node:20-alpine`, penyaji frontend `nginx:alpine` |
 | **Multi-stage build** | **Hanya image frontend.** Tahap 1 (`node`) menjalankan `npm install` dan `npm run build`. Tahap 2 (`nginx`) hanya menyalin folder `dist`, sehingga Node.js dan source tidak ikut ke image akhir. Image backend dibuat satu tahap. |
+| **Cache layer** | Backend menyalin `requirements.txt` dan memasang dependensi lebih dulu sebelum menyalin kode, sehingga perubahan kode tidak mengulang `pip install` |
 | **Non-root user** | Image backend membuat `appuser` dan menjalankan Gunicorn dengan `USER appuser` |
 | **Healthcheck** | Pada container `db` (`pg_isready`, interval 5 detik, 10 kali percobaan). Container `api` memakai `depends_on` dengan `condition: service_healthy`, sehingga baru start setelah database sehat |
 | **Urutan start** | `db` (sehat) → `api` → `nginx`. Adminer menunggu `db` mulai. `nginx` menunggu `api` mulai |
@@ -73,12 +79,12 @@ Browser --:80--> gedungku_nginx --/api/*--> gedungku_api:5000 --> gedungku_db:54
 
 1. **Menentukan aplikasi:** sistem reservasi gedung dengan fitur CRUD dan database PostgreSQL.
 2. **Membuat container image**
-    *   `backend/Dockerfile`: mulai dari `python:3.12-slim`, salin `requirements.txt` lebih dulu (agar layer dependency ter-cache), `pip install`, salin kode, buat `appuser`, jalankan Gunicorn.
-    *   `frontend/Dockerfile`: build React di `node:20-alpine`, hasilnya disalin ke `nginx:alpine` beserta `nginx.conf`.
+   - `backend/Dockerfile`: mulai dari `python:3.12-slim`, salin `requirements.txt` lebih dulu (agar layer dependency ter-cache), `pip install`, salin kode, buat `appuser`, jalankan Gunicorn.
+   - `frontend/Dockerfile`: build React di `node:20-alpine`, hasilnya disalin ke `nginx:alpine` beserta `nginx.conf`.
 3. **Memasang aplikasi ke image:** kode backend (`app.py`) dan hasil build frontend (`dist`) disalin ke dalam image masing-masing.
 4. **Merangkai semua service** di `docker-compose.yml` (db, api, nginx, adminer) lengkap dengan network, volume, healthcheck, dan dependensi.
 5. **Uji coba:** lihat bagian *Pengujian* di bawah.
-6. **Otomatisasi CI/CD:** GitHub Actions menguji build dan menjalankan seluruh container pada setiap perubahan, lalu mempublikasikan image ke Docker Hub saat rilis diberi tag versi. Lihat bagian *CI/CD*.
+6. **Otomatisasi CI/CD:** GitHub Actions memeriksa kode, membangun dan menguji seluruh container pada setiap perubahan, mempublikasikan image ke Docker Hub saat rilis diberi tag versi, lalu menjalankan simulasi deployment dari image terpublikasi. Lihat bagian *CI/CD*.
 
 ---
 
@@ -87,11 +93,14 @@ Browser --:80--> gedungku_nginx --/api/*--> gedungku_api:5000 --> gedungku_db:54
 Prasyarat: Docker dan Docker Compose v2.
 
 ### 1. Clone & Setup Environment
+
 ```bash
 git clone https://github.com/mirahutasoit3-maker/gedungku-app.git
 cd gedungku-app
 ```
+
 Salin `.env.example` menjadi `.env`, lalu sesuaikan nilainya:
+
 ```bash
 # Windows
 copy .env.example .env
@@ -107,6 +116,7 @@ cp .env.example .env
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Akun admin yang dibuat otomatis saat pertama kali jalan |
 
 ### 2. Jalankan Docker Stack
+
 ```bash
 docker compose up -d --build
 ```
@@ -120,6 +130,7 @@ docker compose up -d --build
 | **Adminer** | `http://localhost:8081` | Sistem: PostgreSQL, Server: `db`, User: `DB_USER`, Sandi: `DB_PASSWORD`, Database: `DB_NAME` |
 
 ### 4. Menghentikan
+
 ```bash
 docker compose down        # hentikan container, data database tetap aman
 docker compose down -v     # hentikan dan HAPUS data database (volume db_data)
@@ -140,52 +151,85 @@ docker compose down -v     # hentikan dan HAPUS data database (volume db_data)
 | Volume | `docker volume ls` | Ada volume `<nama-folder>_db_data` |
 | Persistensi | Tambah data, `docker compose down`, `docker compose up -d`, cek lagi | Data masih ada |
 | Image | `docker image ls` | Ada `gedungku/api:1.0` dan `gedungku/frontend:1.0` |
+| Riwayat layer | `docker history gedungku/api:1.0` | Layer image dasar, dependensi, kode, dan proses terpisah |
 
 ---
 
 ## 🔁 CI/CD dengan GitHub Actions
 
-Pipeline didefinisikan di `.github/workflows/ci.yml` dengan nama **CI/CD & Quality Control GedungKu**. Hasil setiap run dapat dilihat di tab **Actions** pada repositori GitHub.
+Pipeline didefinisikan di `.github/workflows/ci.yml` dengan nama **CI/CD & Quality Control GedungKu** dan berjalan di runner `ubuntu-latest`. Hasil setiap run dapat dilihat di tab **Actions** pada repositori GitHub.
 
-**Pemicu**
+### Fitur utama CI/CD
+
+| No | Fitur | Penjelasan |
+|---|---|---|
+| 1 | Pemicu otomatis | Pipeline berjalan saat ada push ke `main`, pull request ke `main`, atau push tag `v*`, tanpa perintah manual |
+| 2 | Pemeriksaan kode (lint) | Super-Linter memeriksa kerapian kode. Temuan hanya ditampilkan dan tidak menggagalkan pipeline |
+| 3 | Build dan uji asap (smoke test) container | Seluruh service dibangun dengan Docker Compose, lalu API dan halaman frontend diuji dengan `curl -f` |
+| 4 | Publikasi image otomatis | Image backend dan frontend diunggah ke Docker Hub dengan tag versi dan `latest`, hanya pada tag rilis |
+| 5 | Deploy dari image terpublikasi | Image versi rilis ditarik dari Docker Hub dan dijalankan tanpa build ulang, lalu diuji kembali |
+| 6 | Pelaporan dan pembersihan | Log ditampilkan saat gagal, status container dicatat di Step Summary, container dan volume uji selalu dibersihkan |
+
+### Pemicu dan alur
 
 | Kejadian | Tahap yang berjalan |
 |---|---|
 | `push` ke branch `main` | `lint` → `build-test` |
 | `pull request` ke `main` | `lint` → `build-test` |
-| `push` tag berawalan `v` (contoh `v1.0.3`) | `lint` → `build-test` → `publish` |
-
-**Tahap pipeline**
+| `push` tag berawalan `v` (contoh `v1.0.7`) | `lint` → `build-test` → `publish` → `deploy` |
 
 ```
-lint  -->  build-test  -->  publish (hanya untuk tag v*)
+lint  -->  build-test  -->  publish  -->  deploy
+                            (hanya tag v*)  (hanya tag v*)
 ```
+
+Setiap job memakai `needs`, sehingga tahap berikutnya hanya berjalan jika tahap sebelumnya berhasil.
+
+### Tahap pipeline
 
 | Tahap | Isi |
 |---|---|
 | **1. `lint`** (Lint code base) | Menjalankan **Super-Linter v4** untuk memeriksa kerapian kode. Opsi `DISABLE_ERRORS: true` membuat temuan lint hanya ditampilkan di log dan **tidak menggagalkan pipeline** |
-| **2. `build-test`** (Build and Test Application) | Menunggu `lint` selesai. Menyalin `.env.example` menjadi `.env`, menjalankan `docker compose up -d --build` (membangun dan menjalankan keempat container), lalu menguji `curl -f --retry 20 --retry-delay 3 http://localhost/api/gedung` (API lewat Nginx) dan `curl -f http://localhost/` (halaman frontend). Jika gagal, log container ditampilkan. Container selalu dimatikan di akhir dengan `docker compose down -v` |
-| **3. `publish`** (Publish to Docker Hub) | Menunggu `build-test` sukses dan hanya berjalan untuk tag `v*`. Nomor versi diambil dari nama tag (tag `v1.0.3` menjadi versi `1.0.3`). Login ke Docker Hub memakai secret `DOCKERHUB_TOKEN`, lalu membangun dan mengunggah dua image dengan tag versi dan `latest` |
+| **2. `build-test`** (Build and Test Application) | Menunggu `lint`. Menyalin `.env.example` menjadi `.env`, menjalankan `docker compose up -d --build`, lalu menguji `curl -f --retry 20 --retry-delay 3 http://localhost/api/gedung` (API lewat Nginx) dan `curl -f http://localhost/` (frontend). Jika gagal, log container ditampilkan. Status container dicatat di GitHub Step Summary. Container selalu dimatikan di akhir dengan `docker compose down -v` |
+| **3. `publish`** (Publish to Docker Hub) | Menunggu `build-test` sukses dan hanya berjalan untuk tag `v*`. Nomor versi diambil dari nama tag (tag `v1.0.7` menjadi versi `1.0.7`). Login ke Docker Hub memakai secret `DOCKERHUB_TOKEN`, lalu membangun dan mengunggah dua image dengan tag versi dan `latest` |
+| **4. `deploy`** (Deploy to Staging) | Menunggu `publish` sukses dan hanya berjalan untuk tag `v*`. Login ke Docker Hub, menarik kedua image versi rilis, memberi tag lokal `gedungku/api:1.0` dan `gedungku/frontend:1.0` agar sesuai dengan `docker-compose.yml`, menjalankan `docker compose up -d --no-build` (tanpa build ulang), lalu menguji API dan frontend kembali dengan `curl -f`. Container dibersihkan di akhir |
 
-**Image hasil publikasi**
+> **Catatan:** tahap `deploy` merupakan **simulasi deployment pada runner GitHub Actions**. Layanan dihentikan di akhir job, sehingga tahap ini membuktikan bahwa image dari registry dapat ditarik dan dijalankan tanpa build ulang, bukan menyediakan server staging permanen. Pengujian pada pipeline berupa uji asap (smoke test) lewat `curl -f`, bukan unit test.
+
+### Sebelum dan sesudah CI/CD
+
+| Aspek | Sebelum CI/CD | Sesudah CI/CD |
+|---|---|---|
+| Pemeriksaan kode | Tidak ada pemeriksaan otomatis | Super-Linter berjalan otomatis pada setiap push dan pull request |
+| Build dan pengujian | Dijalankan manual lewat PowerShell di komputer masing-masing | Berjalan otomatis di runner `ubuntu-latest`; API dan frontend diuji dengan `curl -f`. Jika gagal, tahap publish dan deploy tidak berjalan |
+| Publikasi image | `docker build` dan `docker push` manual | Otomatis pada tag `v*`, dengan tag versi dan `latest`, memakai secret `DOCKERHUB_TOKEN` |
+| Deployment | Menjalankan Compose secara manual | Image dari Docker Hub ditarik dan dijalankan tanpa build ulang, lalu diuji kembali |
+| Bukti hasil | Tidak tercatat otomatis | Riwayat run di tab Actions, Step Summary, dan tag pada Docker Hub |
+
+### Image hasil publikasi
 
 | Image | Tag |
 |---|---|
 | `mirawatihutasoit/gedungku-api` | `<versi>` dan `latest` |
 | `mirawatihutasoit/gedungku-frontend` | `<versi>` dan `latest` |
 
-Image di Docker Hub dibangun oleh tahap `publish` dari folder `./backend` dan `./frontend`, sedangkan `docker-compose.yml` menamai hasil build lokal `gedungku/api:1.0` dan `gedungku/frontend:1.0`. Keduanya dibangun dari Dockerfile yang sama.
+Image di Docker Hub dibangun oleh tahap `publish` dari folder `./backend` dan `./frontend`, sedangkan `docker-compose.yml` menamai hasil build lokal `gedungku/api:1.0` dan `gedungku/frontend:1.0`. Keduanya dibangun dari Dockerfile yang sama. Pada tahap `deploy`, image dari Docker Hub diberi tag lokal tersebut agar sesuai dengan `docker-compose.yml`.
 
-**Cara merilis versi baru**
+### Cara merilis versi baru
+
 ```bash
-git tag v1.0.4
-git push origin v1.0.4
+git tag v1.0.7
+git push origin v1.0.7
 ```
-Setelah tag dikirim, buka tab **Actions**: tiga tahap harus berstatus hijau, lalu tag baru muncul di halaman Docker Hub.
 
-**Prasyarat di GitHub:** buat secret `DOCKERHUB_TOKEN` (Docker Hub *access token*) di **Settings → Secrets and variables → Actions**. Tanpa secret ini, tahap `publish` gagal.
+Setelah tag dikirim, buka tab **Actions**: keempat tahap harus berstatus hijau, lalu tag baru muncul di halaman Docker Hub.
 
-**Menjalankan image dari Docker Hub secara manual** (opsional):
+### Prasyarat di GitHub
+
+Buat secret `DOCKERHUB_TOKEN` (Docker Hub *access token*) di **Settings → Secrets and variables → Actions**. Tanpa secret ini, tahap `publish` dan `deploy` gagal.
+
+### Menjalankan image dari Docker Hub secara manual (opsional)
+
 ```bash
 docker pull mirawatihutasoit/gedungku-api:latest
 docker pull mirawatihutasoit/gedungku-frontend:latest
@@ -219,10 +263,10 @@ Endpoint `/api/admin/*` hanya dapat diakses akun dengan role `admin` (selain itu
 
 ## 💾 Skema Database (PostgreSQL)
 
-*   **`users`:** `id`, `nama`, `email` (unik), `password` (hash), `role` (`admin` atau `user`, default `user`).
-*   **`gedung`:** `id`, `nama`, `kota`, `alamat`, `kapasitas`, `harga_sesi`, `fasilitas`, `foto_url`, `kategori` (`pernikahan`, `adat`, `ulang_tahun`).
-*   **`booking`:** `id`, `user_id` → users, `gedung_id` → gedung, `jenis_acara`, `tanggal`, `sesi` (`pagi`, `siang`, `malam`), `total`, `status` (`menunggu`, `disetujui`, `ditolak`, `dibatalkan`), `dibuat`. Index unik parsial `uq_slot` mencegah dua pesanan aktif pada gedung, tanggal, dan sesi yang sama.
-*   **`ulasan`:** `id`, `booking_id` (unik) → booking, `user_id` → users, `gedung_id` → gedung, `rating` (1-5), `komentar`, `balasan`, `tersembunyi`, `dibuat`.
+- **`users`:** `id`, `nama`, `email` (unik), `password` (hash), `role` (`admin` atau `user`, default `user`).
+- **`gedung`:** `id`, `nama`, `kota`, `alamat`, `kapasitas`, `harga_sesi`, `fasilitas`, `foto_url`, `kategori` (`pernikahan`, `adat`, `ulang_tahun`).
+- **`booking`:** `id`, `user_id` → users, `gedung_id` → gedung, `jenis_acara`, `tanggal`, `sesi` (`pagi`, `siang`, `malam`), `total`, `status` (`menunggu`, `disetujui`, `ditolak`, `dibatalkan`), `dibuat`. Index unik parsial `uq_slot` mencegah dua pesanan aktif pada gedung, tanggal, dan sesi yang sama.
+- **`ulasan`:** `id`, `booking_id` (unik) → booking, `user_id` → users, `gedung_id` → gedung, `rating` (1-5), `komentar`, `balasan`, `tersembunyi`, `dibuat`.
 
 Relasi memakai `ON DELETE CASCADE`: menghapus gedung ikut menghapus pesanan dan ulasannya.
 
@@ -233,8 +277,11 @@ Relasi memakai `ON DELETE CASCADE`: menghapus gedung ikut menghapus pesanan dan 
 ```
 gedungku-app/
 ├── docker-compose.yml        # definisi 4 service, network, volume
-├── .github/workflows/ci.yml  # pipeline CI/CD (lint, build-test, publish)
+├── .github/workflows/ci.yml  # pipeline CI/CD (lint, build-test, publish, deploy)
 ├── .env.example              # contoh variabel environment
+├── .dockerignore             # berkas yang dikecualikan dari konteks build
+├── .gitignore                # berkas yang tidak dilacak Git (termasuk .env)
+├── CONTRIBUTING.md           # panduan kontribusi
 ├── adminer/adminer.css       # tema Adminer (dipasang read-only)
 ├── backend/
 │   ├── Dockerfile            # image Flask + Gunicorn (non-root)
@@ -247,4 +294,10 @@ gedungku-app/
     └── src/                  # React: App, pages (Home, Detail, Riwayat, Admin, ...)
 ```
 
-*Teknologi: React 18, Vite 5, React Router 6, Flask 3.0, Gunicorn 22, psycopg2, PostgreSQL 16, Nginx, Docker Compose, GitHub Actions.*
+*Teknologi: React 18, Vite 5, React Router 6, Flask 3.0, Gunicorn 22, psycopg2, PostgreSQL 16, Nginx, Docker Compose, GitHub Actions, Docker Hub.*
+
+---
+
+## 📚 Sumber Kode dan Referensi
+
+Seluruh kode dikembangkan sendiri oleh kelompok (*custom development*) dengan mengacu pada dokumentasi resmi [Docker](https://docs.docker.com/), [GitHub Actions](https://docs.github.com/en/actions), [React](https://react.dev/), [Nginx](https://nginx.org/en/docs/), [Flask](https://flask.palletsprojects.com/), dan [PostgreSQL 16](https://www.postgresql.org/docs/16/).
