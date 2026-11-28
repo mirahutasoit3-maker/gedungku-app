@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels: {app: gedungku, component: api}
+spec:
+  # "replicas" sengaja tidak ditulis: jumlahnya diatur oleh HPA (hpa.yaml)
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}  # pod lama dimatikan setelah pod baru siap
+  selector:
+    matchLabels: {app: gedungku, component: api}
+  template:
+    metadata:
+      labels: {app: gedungku, component: api}
+    spec:
+      containers:
+        - name: api
+          image: mirawatihutasoit/gedungku-api
+          ports:
+            - containerPort: 5000
+          env:
+            - {name: DB_HOST, value: db}
+          envFrom:
+            - secretRef: {name: gedungku-secret}
+          startupProbe:  # memberi waktu menunggu database saat pertama jalan
+            httpGet: {path: /api/health, port: 5000}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: {path: /api/ready, port: 5000}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/health, port: 5000}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              exec: {command: [sleep, "5"]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}  # request CPU wajib ada agar HPA bekerja
+            limits: {cpu: 300m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api  # harus "api" karena nginx.conf meneruskan ke http://api:5000
+spec:
+  selector: {app: gedungku, component: api}
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+# Headless service: Prometheus mendapat alamat setiap pod API satu per satu
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-metrics
+spec:
+  clusterIP: None
+  selector: {app: gedungku, component: api}
+  ports:
+    - port: 5000
+      targetPort: 5000
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: gedungku, component: api}

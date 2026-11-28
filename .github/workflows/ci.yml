@@ -52,6 +52,14 @@ jobs:
           curl -f http://localhost/api/ready
           docker compose exec -T api python -c "import urllib.request as u; assert b'gedungku_http_requests_total' in u.urlopen('http://localhost:5000/metrics').read()"
 
+      - name: Validasi manifest OpenShift
+        run: |
+          kubectl kustomize openshift/ > hasil.yaml
+          echo "### Resource OpenShift yang valid disusun" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep '^kind:' hasil.yaml | sort | uniq -c >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Ringkasan status container
         run: |
           echo "### Status container" >> "$GITHUB_STEP_SUMMARY"

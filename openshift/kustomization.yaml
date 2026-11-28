@@ -1,0 +1,16 @@
+# Terapkan semuanya: oc apply -k openshift/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - database.yaml
+  - api.yaml
+  - web.yaml
+  - adminer.yaml
+
+# Pipeline CI/CD mengganti newTag sesuai tag rilis (v1.1.0 -> 1.1.0)
+images:
+  - name: mirawatihutasoit/gedungku-api
+    newTag: "latest"
+  - name: mirawatihutasoit/gedungku-frontend
+    newTag: "latest"
