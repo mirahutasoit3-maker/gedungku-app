@@ -31,7 +31,7 @@ services:
     image: gedungku/frontend:1.0
     container_name: gedungku_nginx
     restart: unless-stopped
-    ports: ["80:80"]
+    ports: ["80:8080"]
     depends_on: [api]
     networks: [gedungku_net]
 
