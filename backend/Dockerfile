@@ -7,4 +7,6 @@ COPY . .
 RUN useradd -m appuser
 USER appuser
 EXPOSE 5000
-CMD ["gunicorn", "-b", "0.0.0.0:5000", "-w", "2", "app:app"]
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "app:app"]

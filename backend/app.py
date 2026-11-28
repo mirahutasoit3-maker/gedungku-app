@@ -4,9 +4,11 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from flask import Flask, g, jsonify, request, session
 from werkzeug.security import generate_password_hash, check_password_hash
+from metrics import pasang_metrics
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
+pasang_metrics(app)  # endpoint /metrics untuk Prometheus
 SESI = ["pagi", "siang", "malam"]
 KATEGORI = ("pernikahan", "adat", "ulang_tahun")
 AKTIF = "status IN ('menunggu','disetujui')"
@@ -17,7 +19,7 @@ SELESAI = ("(b.tanggal + CASE b.sesi WHEN 'pagi' THEN time '12:00' WHEN 'siang' 
 def connect():
     return psycopg2.connect(host=os.environ["DB_HOST"], dbname=os.environ["DB_NAME"],
                             user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
-                            cursor_factory=RealDictCursor)
+                            cursor_factory=RealDictCursor, connect_timeout=3)
 
 def db():
     if "db" not in g:
@@ -97,6 +99,24 @@ def init_db():
             c.commit(); c.close(); return
         except psycopg2.OperationalError:
             time.sleep(2)
+    # gagal terus: hentikan proses agar container dijalankan ulang, bukan hidup tanpa tabel
+    raise RuntimeError("Database tidak dapat dihubungi saat inisialisasi.")
+
+# ---------- Health check (dipakai probe OpenShift) ----------
+@app.get("/api/health")
+def health():
+    # liveness: proses hidup. Sengaja tidak menyentuh database.
+    return jsonify(status="ok", pod=os.environ.get("HOSTNAME", ""),
+                   versi=os.environ.get("APP_VERSION", "dev"))
+
+@app.get("/api/ready")
+def ready():
+    # readiness: pod hanya menerima trafik bila database bisa diakses
+    try:
+        q("SELECT 1 FROM users LIMIT 1")
+    except psycopg2.Error:
+        return err("Database belum siap.", 503)
+    return jsonify(status="ready")
 
 # ---------- Auth ----------
 @app.get("/api/me")
