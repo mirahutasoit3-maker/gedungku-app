@@ -1,0 +1,33 @@
+# Uji beban 4 menit untuk memicu HPA
+#   mulai : oc apply -f openshift/loadtest/load-test.yaml
+#   pantau: oc get hpa api -w
+#   hapus : oc delete job load-test
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: load-test
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: {app: gedungku, component: load-test}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: curl
+          image: docker.io/curlimages/curl:latest
+          command: [/bin/sh, -c]
+          args:
+            - |
+              selesai=$(( $(date +%s) + 240 ))
+              for i in $(seq 1 20); do
+                ( while [ "$(date +%s)" -lt "$selesai" ]; do
+                    curl -s -o /dev/null http://api:5000/api/gedung
+                  done ) &
+              done
+              wait
+              echo "Uji beban selesai."
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}

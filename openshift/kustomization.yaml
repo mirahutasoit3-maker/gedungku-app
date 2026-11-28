@@ -7,6 +7,7 @@ resources:
   - api.yaml
   - web.yaml
   - adminer.yaml
+  - hpa.yaml
 
 # Pipeline CI/CD mengganti newTag sesuai tag rilis (v1.1.0 -> 1.1.0)
 images:
