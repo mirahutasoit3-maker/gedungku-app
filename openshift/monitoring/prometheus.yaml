@@ -1,0 +1,47 @@
+# Prometheus tidak punya login, jadi tidak diberi Route publik
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  labels: {app: gedungku, component: prometheus}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: gedungku, component: prometheus}
+  template:
+    metadata:
+      labels: {app: gedungku, component: prometheus}
+    spec:
+      containers:
+        - name: prometheus
+          image: quay.io/prometheus/prometheus:v3.5.0
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=24h
+          ports:
+            - containerPort: 9090
+          readinessProbe:
+            httpGet: {path: /-/ready, port: 9090}
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus}
+            - {name: data, mountPath: /prometheus}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 300m, memory: 512Mi}
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+        - name: data
+          emptyDir: {}  # riwayat metrics hilang bila pod dibuat ulang
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+spec:
+  selector: {app: gedungku, component: prometheus}
+  ports:
+    - name: http
+      port: 9090
+      targetPort: 9090

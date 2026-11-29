@@ -8,6 +8,18 @@ resources:
   - web.yaml
   - adminer.yaml
   - hpa.yaml
+  - monitoring/prometheus.yaml
+  - monitoring/grafana.yaml
+
+configMapGenerator:
+  - name: prometheus-config
+    files: [monitoring/prometheus.yml]
+  - name: grafana-datasource
+    files: [monitoring/datasource.yaml]
+  - name: grafana-dashboard-provider
+    files: [monitoring/dashboards.yaml]
+  - name: grafana-dashboard
+    files: [monitoring/gedungku-dashboard.json]
 
 # Pipeline CI/CD mengganti newTag sesuai tag rilis (v1.1.0 -> 1.1.0)
 images:
