@@ -52,7 +52,7 @@ export default function App() {
         <header className="hero">
           {bar}
           <div className="hero-text">
-            <h1>Sewa gedung untuk setiap momen berharga</h1>
+            <h1>Sewa gedung untuk setiap momen berharga Anda</h1>
             <p>Pernikahan, upacara adat dan duka, hingga pesta ulang tahun. Pilih gedung, cek jadwal, dan pesan tanpa bentrok.</p>
           </div>
         </header>
