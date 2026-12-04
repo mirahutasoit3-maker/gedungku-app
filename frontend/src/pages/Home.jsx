@@ -21,7 +21,6 @@ export default function Home() {
   const [cari, setCari] = useState("");
   const [tanggal, setTanggal] = useState(hariIni);
   const [list, setList] = useState([]);
-  const [urut, setUrut] = useState("");
 
   useEffect(() => {
     const qs = new URLSearchParams({ kategori: kat, cari, tanggal });
@@ -29,12 +28,6 @@ export default function Home() {
   }, [kat, cari, tanggal]);
 
   const tab = TABS.find((t) => t.id === kat);
-  const tampil = [...list].sort((a, b) =>
-    urut === "murah" ? a.harga_sesi - b.harga_sesi
-    : urut === "mahal" ? b.harga_sesi - a.harga_sesi
-    : urut === "kapasitas" ? b.kapasitas - a.kapasitas
-    : 0
-  );
   const label = new Date(tanggal + "T00:00:00").toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
 
   return (
@@ -51,16 +44,10 @@ export default function Home() {
       <div className="search">
         <input aria-label="Cari gedung atau kota" placeholder="📍 Cari nama gedung atau kota" value={cari} onChange={(e) => setCari(e.target.value)} />
         <input aria-label="Tanggal acara" type="date" min={hariIni} value={tanggal} onChange={(e) => setTanggal(e.target.value || hariIni)} />
-        <select aria-label="Urutkan hasil" value={urut} onChange={(e) => setUrut(e.target.value)}>
-          <option value="">Urutkan</option>
-          <option value="murah">Harga termurah</option>
-          <option value="mahal">Harga termahal</option>
-          <option value="kapasitas">Kapasitas terbesar</option>
-        </select>
       </div>
 
       <div className="list">
-        {tampil.map((x) => (
+        {list.map((x) => (
           <article className="gcard" key={x.id}>
             <img src={x.foto_url || DEFAULT_IMG} alt={x.nama} />
             <div className="gbody">

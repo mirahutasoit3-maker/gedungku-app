@@ -102,7 +102,3 @@ textarea{resize:vertical}
 .riwayat th{background:#fff8ea;color:var(--red);font-family:Georgia,serif}
 .riwayat tbody tr:hover{background:#fffaf0}
 .riwayat .alasan{display:block;color:#b3261e;font-size:.78rem;margin-top:.25rem;max-width:240px}
-
-/* Urutkan hasil dan footer versi */
-.search select{flex:0 1 200px;width:auto;margin:0;border-radius:999px;padding:.8rem 1.2rem;background:#fff}
-.versi{text-align:center;padding:1.5rem 5%;color:#7a6a63;font-size:.9rem}
