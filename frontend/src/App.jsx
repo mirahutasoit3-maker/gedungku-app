@@ -11,6 +11,7 @@ import GedungForm from "./pages/GedungForm.jsx";
 export default function App() {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
+  const [versi, setVersi] = useState("");
   const nav = useNavigate();
   const { pathname } = useLocation();
   const home = pathname === "/";
@@ -18,6 +19,10 @@ export default function App() {
 
   useEffect(() => {
     api("/me").then((d) => setUser(d.user)).catch(() => {}).finally(() => setReady(true));
+  }, []);
+
+  useEffect(() => {
+    api("/health").then((d) => setVersi(d.versi)).catch(() => {});
   }, []);
 
   const logout = async () => {
@@ -68,6 +73,7 @@ export default function App() {
           <Route path="/admin/gedung/:id" element={<GedungForm user={user} />} />
         </Routes>
       </main>
+      <footer className="versi">GedungKu &middot; Versi aplikasi {versi || "-"}</footer>
     </>
   );
 }
